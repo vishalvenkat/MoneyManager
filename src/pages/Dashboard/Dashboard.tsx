@@ -33,7 +33,7 @@ import {
   calculateDailyAverageExpense,
   calculateLast6CompletedMonthsAverage,
   getWeeklyExpenditureData,
-  getCategoryExpenseBreakdown,
+  getNotesExpenseBreakdown,
   getRecentExpenses
 } from '../../utils/dashboardUtils';
 import { AnimatedCounter } from '../../components/AnimatedCounter';
@@ -102,17 +102,17 @@ export const Dashboard: React.FC = () => {
   }, [transactions, now]);
 
   // -------------------------------------------------------------
-  // Row 2: Analytics Charts (Weekly Expenditure & Expenses by Category)
+  // Row 2: Analytics Charts (Weekly Expenditure & Expenses by Notes)
   // -------------------------------------------------------------
   // First Chart: Weekly Expenditure (Sunday to Saturday)
   const { weeklyData, totalWeekExpense, weekRangeLabel } = useMemo(() => {
     return getWeeklyExpenditureData(transactions, now);
   }, [transactions, now]);
 
-  // Second Chart: Expenses by Category with percentage shares
-  const { breakdown: categoryBreakdown, totalMonthlyExpense } = useMemo(() => {
-    return getCategoryExpenseBreakdown(transactions, categories, now);
-  }, [transactions, categories, now]);
+  // Second Chart: Expenses by Notes with percentage shares
+  const { breakdown: notesBreakdown, totalMonthlyExpense } = useMemo(() => {
+    return getNotesExpenseBreakdown(transactions, now);
+  }, [transactions, now]);
 
   // -------------------------------------------------------------
   // Row 3: Recent Expenses Preview
@@ -302,11 +302,11 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Chart 2: Expenses by Category (Current Month) */}
+            {/* Chart 2: Expenses by Notes (Current Month) */}
             <div className="card chart-card category-chart-card">
               <div className="chart-header">
                 <div>
-                  <h2 className="chart-title">Expenses by Category</h2>
+                  <h2 className="chart-title">Expenses by Notes</h2>
                   <span className="chart-subtitle">{currentMonthName}</span>
                 </div>
                 <div className="chart-badge">
@@ -315,61 +315,69 @@ export const Dashboard: React.FC = () => {
               </div>
 
               <div className="chart-container category-chart-container">
-                {categoryBreakdown.length > 0 ? (
+                {notesBreakdown.length > 0 ? (
                   <>
                     <div className="donut-chart-wrapper">
                       <ResponsiveContainer width="100%" height={180}>
                         <PieChart>
                           <Pie
-                            data={categoryBreakdown}
+                            data={notesBreakdown}
                             cx="50%"
                             cy="50%"
                             innerRadius={50}
                             outerRadius={75}
-                            paddingAngle={3}
+                            paddingAngle={notesBreakdown.length > 10 ? 1 : 3}
                             dataKey="value"
+                            nameKey="name"
                             isAnimationActive={true}
                             animationDuration={1000}
                             animationEasing="ease-out"
                             animationBegin={150}
                           >
-                            {categoryBreakdown.map((entry, index) => (
+                            {notesBreakdown.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.color} />
                             ))}
                           </Pie>
                           <RechartsTooltip 
-                            formatter={(val: any) => [formatCurrency(Number(val) || 0), 'Spent']}
-                            contentStyle={{ 
-                              backgroundColor: 'var(--card-bg)', 
-                              borderColor: 'var(--border-color)', 
-                              color: 'var(--text-primary)', 
-                              borderRadius: '8px' 
-                            }} 
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const item = payload[0].payload;
+                                return (
+                                  <div className="custom-tooltip card">
+                                    <p className="tooltip-title">{item.name}</p>
+                                    <p className="tooltip-value">
+                                      Spent: <strong>{formatCurrency(item.value)}</strong> ({item.percentage}%)
+                                    </p>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
                           />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
 
-                  {/* Category Breakdown Progress List */}
+                  {/* Notes Breakdown Progress List */}
                   <div className="category-breakdown-list">
-                    {categoryBreakdown.map(cat => (
-                      <div key={cat.id} className="category-breakdown-item">
+                    {notesBreakdown.map(item => (
+                      <div key={item.id} className="category-breakdown-item">
                         <div className="category-item-header">
-                          <div className="category-item-info">
-                            <span className="category-item-dot" style={{ backgroundColor: cat.color }} />
-                            <span className="category-item-name">{cat.name}</span>
+                          <div className="category-item-info" title={item.name}>
+                            <span className="category-item-dot" style={{ backgroundColor: item.color }} />
+                            <span className="category-item-name">{item.name}</span>
                           </div>
                           <div className="category-item-amounts">
-                            <span className="category-item-percent">{cat.percentage}%</span>
-                            <span className="category-item-total">{formatCurrency(cat.value)}</span>
+                            <span className="category-item-percent">{item.percentage}%</span>
+                            <span className="category-item-total">{formatCurrency(item.value)}</span>
                           </div>
                         </div>
                         <div className="category-progress-bg">
                           <div 
                             className="category-progress-fill" 
                             style={{ 
-                              width: `${Math.min(cat.percentage, 100)}%`, 
-                              backgroundColor: cat.color 
+                              width: `${Math.min(item.percentage, 100)}%`, 
+                              backgroundColor: item.color 
                             }} 
                           />
                         </div>
@@ -422,15 +430,11 @@ export const Dashboard: React.FC = () => {
                       </div>
 
                       <div className="recent-details">
-                        <div className="recent-title">
-                          {category?.name || 'Uncategorized'}
-                          {t.subcategory && (
-                            <span className="recent-subcategory-tag"> • {t.subcategory}</span>
-                          )}
+                        <div className="recent-title" title={t.notes?.trim() || category?.name || 'No Note'}>
+                          {t.notes?.trim() || category?.name || 'No Note'}
                         </div>
                         <div className="recent-subtitle">
                           {accountName}
-                          {t.notes && ` • ${t.notes}`}
                         </div>
                       </div>
 

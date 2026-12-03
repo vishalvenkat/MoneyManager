@@ -274,34 +274,36 @@ export const CalendarView: React.FC = () => {
         title={selectedDate ? `Transactions for ${format(selectedDate, 'MMM d, yyyy')}` : 'Transactions'}
         size="md"
       >
-        <div className="day-modal-toolbar">
-          <div className="day-modal-totals">
-            {selectedDayTotals.income > 0 && (
-              <span className="day-total-badge income" title={`Income: +${formatCurrency(selectedDayTotals.income)}`}>
-                <TrendingUp size={13} /> +{isNumbersHidden ? '***' : formatCurrency(selectedDayTotals.income)}
-              </span>
-            )}
-            {selectedDayTotals.expense > 0 && (
-              <span className="day-total-badge expense" title={`Expense: -${formatCurrency(selectedDayTotals.expense)}`}>
-                <TrendingDown size={13} /> -{isNumbersHidden ? '***' : formatCurrency(selectedDayTotals.expense)}
-              </span>
-            )}
-            {selectedDayTotals.income === 0 && selectedDayTotals.expense === 0 && selectedDayTransactions.length > 0 && (
-              <span className="day-total-badge neutral">
-                {selectedDayTransactions.length} {selectedDayTransactions.length === 1 ? 'Transfer' : 'Transfers'}
-              </span>
-            )}
+        {selectedDayTransactions.length > 0 && (
+          <div className="day-modal-toolbar">
+            <div className="day-modal-totals">
+              {selectedDayTotals.income > 0 && (
+                <span className="day-total-badge income" title={`Income: +${formatCurrency(selectedDayTotals.income)}`}>
+                  <TrendingUp size={13} /> +{isNumbersHidden ? '***' : formatCurrency(selectedDayTotals.income)}
+                </span>
+              )}
+              {selectedDayTotals.expense > 0 && (
+                <span className="day-total-badge expense" title={`Expense: -${formatCurrency(selectedDayTotals.expense)}`}>
+                  <TrendingDown size={13} /> -{isNumbersHidden ? '***' : formatCurrency(selectedDayTotals.expense)}
+                </span>
+              )}
+              {selectedDayTotals.income === 0 && selectedDayTotals.expense === 0 && (
+                <span className="day-total-badge neutral">
+                  {selectedDayTransactions.length} {selectedDayTransactions.length === 1 ? 'Transfer' : 'Transfers'}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary add-day-tx-btn"
+              onClick={handleOpenAddTransaction}
+              title="Add Transaction for this date"
+              aria-label="Add Transaction for this date"
+            >
+              <Plus size={16} /> <span>Add Transaction</span>
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary add-day-tx-btn"
-            onClick={handleOpenAddTransaction}
-            title="Add Transaction for this date"
-            aria-label="Add Transaction for this date"
-          >
-            <Plus size={16} /> <span>Add Transaction</span>
-          </button>
-        </div>
+        )}
 
         <div className="day-detail-list">
           {selectedDayTransactions.length === 0 ? (
@@ -325,22 +327,17 @@ export const CalendarView: React.FC = () => {
                     {isTransfer ? <ArrowRightLeft size={16} /> : (t.type === 'income' ? <TrendingUp size={16} /> : <TrendingDown size={16} />)}
                   </div>
                   <div className="detail-info">
-                    <div className="detail-title">
-                      {isTransfer ? (
-                        'Transfer'
-                      ) : (
-                        <>
-                          {category?.name || 'Uncategorized'}
-                          {t.subcategory && <span className="detail-subcategory-tag"> • {t.subcategory}</span>}
-                        </>
-                      )}
+                    <div
+                      className="detail-title"
+                      title={t.notes?.trim() || (isTransfer ? 'Transfer' : (category?.name || 'Uncategorized'))}
+                    >
+                      {t.notes?.trim() || (isTransfer ? 'Transfer' : (category?.name || 'Uncategorized'))}
                     </div>
                     <div className="detail-subtitle">
                       {isTransfer
                         ? `${getAccountName(t.fromAccountId)} → ${getAccountName(t.toAccountId)}`
                         : getAccountName(t.accountId)
                       }
-                      {t.notes && <span className="detail-notes-tag"> • {t.notes}</span>}
                     </div>
                   </div>
                   <div className="detail-right">

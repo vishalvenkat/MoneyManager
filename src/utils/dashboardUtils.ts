@@ -26,6 +26,31 @@ export interface CategoryExpenseShare {
   color: string;
 }
 
+export interface NoteExpenseShare {
+  id: string;
+  name: string;
+  value: number;
+  percentage: number;
+  count: number;
+  color: string;
+}
+
+const NOTE_CHART_COLORS = [
+  '#3B82F6', // Blue
+  '#EF4444', // Red
+  '#10B981', // Emerald
+  '#F59E0B', // Amber
+  '#8B5CF6', // Violet
+  '#EC4899', // Pink
+  '#06B6D4', // Cyan
+  '#F97316', // Orange
+  '#6366F1', // Indigo
+  '#14B8A6', // Teal
+  '#84CC16', // Lime
+  '#F43F5E', // Rose
+];
+const NO_NOTE_COLOR = '#94A3B8';
+
 export interface Last6MonthsAverageResult {
   average: number;
   total: number;
@@ -203,6 +228,86 @@ export function getCategoryExpenseBreakdown(
   return {
     breakdown,
     totalMonthlyExpense,
+  };
+}
+
+/**
+ * Groups already-filtered transactions of a given type ('expense' | 'income') by trimmed note
+ * (case-insensitive) and returns sorted shares with percentages and palette colors.
+ */
+export function groupTransactionsByNote(
+  transactions: Transaction[],
+  txType: 'expense' | 'income'
+): { breakdown: NoteExpenseShare[]; total: number } {
+  const grouped = new Map<string, { displayName: string; value: number; count: number; isEmpty: boolean }>();
+  let total = 0;
+
+  transactions.forEach(t => {
+    if (t.type !== txType) return;
+
+    const trimmed = (t.notes || '').trim();
+    const isEmpty = trimmed.length === 0;
+    const key = isEmpty ? '__no_note__' : trimmed.toLowerCase();
+    const amt = Number(t.amount) || 0;
+
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.value += amt;
+      existing.count += 1;
+      if (!isEmpty && existing.displayName === existing.displayName.toLowerCase() && trimmed !== trimmed.toLowerCase()) {
+        existing.displayName = trimmed;
+      }
+    } else {
+      grouped.set(key, {
+        displayName: isEmpty ? 'No Note' : trimmed,
+        value: amt,
+        count: 1,
+        isEmpty,
+      });
+    }
+
+    total += amt;
+  });
+
+  const sortedEntries = Array.from(grouped.entries()).sort((a, b) => b[1].value - a[1].value);
+
+  let colorIdx = 0;
+  const breakdown: NoteExpenseShare[] = sortedEntries.map(([key, item]) => {
+    const percentage = total > 0 ? (item.value / total) * 100 : 0;
+    const color = item.isEmpty
+      ? NO_NOTE_COLOR
+      : NOTE_CHART_COLORS[colorIdx++ % NOTE_CHART_COLORS.length];
+
+    return {
+      id: key,
+      name: item.displayName,
+      value: item.value,
+      percentage: Number(percentage.toFixed(1)),
+      count: item.count,
+      color,
+    };
+  });
+
+  return { breakdown, total };
+}
+
+/**
+ * 5b. Expenses grouped by transaction notes for the current month with percentage shares
+ */
+export function getNotesExpenseBreakdown(
+  transactions: Transaction[],
+  referenceDate: Date = new Date()
+): { breakdown: NoteExpenseShare[]; totalMonthlyExpense: number } {
+  const monthlyTransactions = transactions.filter(t => {
+    if (t.type !== 'expense' || !t.date) return false;
+    const txDate = new Date(t.date);
+    return isSameMonth(txDate, referenceDate) && isSameYear(txDate, referenceDate);
+  });
+
+  const { breakdown, total } = groupTransactionsByNote(monthlyTransactions, 'expense');
+  return {
+    breakdown,
+    totalMonthlyExpense: total,
   };
 }
 

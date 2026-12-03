@@ -450,22 +450,17 @@ export const Transactions: React.FC = () => {
                       </div>
 
                       <div className="tx-details">
-                        <div className="tx-title">
-                          {isTransfer ? (
-                            'Fund Transfer'
-                          ) : (
-                            <>
-                              {category?.name || 'Uncategorized'}
-                              {t.subcategory && <span className="tx-subcategory-tag"> • {t.subcategory}</span>}
-                            </>
-                          )}
+                        <div
+                          className="tx-title"
+                          title={t.notes?.trim() || (isTransfer ? 'Fund Transfer' : (category?.name || 'Uncategorized'))}
+                        >
+                          {t.notes?.trim() || (isTransfer ? 'Fund Transfer' : (category?.name || 'Uncategorized'))}
                         </div>
                         <div className="tx-subtitle">
                           {isTransfer
                             ? `${getAccountName(t.fromAccountId)} → ${getAccountName(t.toAccountId)}`
                             : getAccountName(t.accountId)
                           }
-                          {t.notes && ` • ${t.notes}`}
                         </div>
                       </div>
 

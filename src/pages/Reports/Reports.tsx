@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useTransactions } from '../../context/TransactionContext';
-import { useCategories } from '../../context/CategoryContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { MONTHS, QUARTERS, getAvailableYears, filterTransactionsByPeriod } from '../../utils/reportUtils';
+import { groupTransactionsByNote, type NoteExpenseShare } from '../../utils/dashboardUtils';
 import { Calendar } from 'lucide-react';
 import { AnimatedCounter } from '../../components/AnimatedCounter';
 import { ScrollReveal } from '../../components/ScrollReveal';
@@ -13,7 +13,6 @@ type ReportPeriod = 'month' | 'quarter' | 'year';
 
 export const Reports: React.FC = () => {
   const { transactions } = useTransactions();
-  const { categories } = useCategories();
   const { isNumbersHidden, formatCurrency } = usePrivacy();
 
   const now = new Date();
@@ -48,35 +47,91 @@ export const Reports: React.FC = () => {
     return { totalIncome: income, totalExpense: expense };
   }, [filteredTransactions]);
 
-  const expensesByCategory = useMemo(() => {
-    const data: Record<string, number> = {};
-    filteredTransactions.forEach(t => {
-      if (t.type === 'expense' && t.categoryId) {
-        data[t.categoryId] = (data[t.categoryId] || 0) + t.amount;
-      }
-    });
+  const { breakdown: expensesByNotes } = useMemo(() => {
+    return groupTransactionsByNote(filteredTransactions, 'expense');
+  }, [filteredTransactions]);
 
-    return Object.keys(data).map(key => ({
-      name: categories.find(c => c.id === key)?.name || 'Unknown',
-      value: data[key],
-      color: categories.find(c => c.id === key)?.color || '#ccc'
-    })).sort((a, b) => b.value - a.value);
-  }, [filteredTransactions, categories]);
+  const { breakdown: incomeByNotes } = useMemo(() => {
+    return groupTransactionsByNote(filteredTransactions, 'income');
+  }, [filteredTransactions]);
 
-  const incomeByCategory = useMemo(() => {
-    const data: Record<string, number> = {};
-    filteredTransactions.forEach(t => {
-      if (t.type === 'income' && t.categoryId) {
-        data[t.categoryId] = (data[t.categoryId] || 0) + t.amount;
-      }
-    });
-
-    return Object.keys(data).map(key => ({
-      name: categories.find(c => c.id === key)?.name || 'Unknown',
-      value: data[key],
-      color: categories.find(c => c.id === key)?.color || '#ccc'
-    })).sort((a, b) => b.value - a.value);
-  }, [filteredTransactions, categories]);
+  const renderBreakdownCard = (
+    title: string,
+    data: NoteExpenseShare[],
+    emptyMessage: string,
+    animationBegin: number
+  ) => (
+    <div className="card breakdown-card">
+      <h3 className="chart-title">{title}</h3>
+      <div className="chart-container">
+        {data.length > 0 ? (
+          <>
+            <ResponsiveContainer width="100%" height={260} minWidth={0}>
+              <PieChart>
+                <Pie
+                  data={data}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={50}
+                  outerRadius={80}
+                  paddingAngle={data.length > 10 ? 1 : 4}
+                  dataKey="value"
+                  nameKey="name"
+                  isAnimationActive={true}
+                  animationDuration={950}
+                  animationEasing="ease-out"
+                  animationBegin={animationBegin}
+                >
+                  {data.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const item = payload[0].payload as NoteExpenseShare;
+                      return (
+                        <div
+                          style={{
+                            backgroundColor: 'var(--card-bg)',
+                            border: '1px solid var(--border-color)',
+                            color: 'var(--text-primary)',
+                            borderRadius: '8px',
+                            padding: '0.5rem 0.75rem',
+                            boxShadow: 'var(--shadow-md)',
+                            fontSize: '0.875rem',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>{item.name}</div>
+                          <div>
+                            <strong>{formatCurrency(item.value)}</strong> ({item.percentage}%)
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="category-list-mini">
+              {data.map(item => (
+                <div key={item.id} className="cat-mini-item">
+                  <div className="cat-mini-left" title={item.name}>
+                    <span className="cat-mini-color" style={{ backgroundColor: item.color }}></span>
+                    <span className="cat-mini-name">{item.name}</span>
+                  </div>
+                  <span className="cat-mini-val">{formatCurrency(item.value)}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="empty-chart">{emptyMessage}</div>
+        )}
+      </div>
+    </div>
+  );
 
   const overviewData = [
     { name: 'Income', value: totalIncome, fill: 'var(--success)' },
@@ -206,95 +261,19 @@ export const Reports: React.FC = () => {
             </div>
           </div>
 
-          <div className="card breakdown-card">
-            <h3 className="chart-title">Expense Breakdown</h3>
-            <div className="chart-container">
-              {expensesByCategory.length > 0 ? (
-                <>
-                  <ResponsiveContainer width="100%" height={260} minWidth={0}>
-                    <PieChart>
-                      <Pie
-                        data={expensesByCategory}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={50}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                        isAnimationActive={true}
-                        animationDuration={950}
-                        animationEasing="ease-out"
-                        animationBegin={100}
-                      >
-                        {expensesByCategory.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip formatter={(val: any) => formatCurrency(val)} contentStyle={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--border-color)', color: 'var(--text-primary)', borderRadius: '8px' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="category-list-mini">
-                    {expensesByCategory.map(cat => (
-                      <div key={cat.name} className="cat-mini-item">
-                        <div className="cat-mini-left">
-                          <span className="cat-mini-color" style={{ backgroundColor: cat.color }}></span>
-                          <span className="cat-mini-name">{cat.name}</span>
-                        </div>
-                        <span className="cat-mini-val">{formatCurrency(cat.value)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="empty-chart">No expenses for this period.</div>
-              )}
-            </div>
-          </div>
+          {renderBreakdownCard(
+            'Expense Breakdown',
+            expensesByNotes,
+            'No expenses for this period.',
+            100
+          )}
 
-          <div className="card breakdown-card">
-            <h3 className="chart-title">Income Breakdown</h3>
-            <div className="chart-container">
-              {incomeByCategory.length > 0 ? (
-                <>
-                  <ResponsiveContainer width="100%" height={260} minWidth={0}>
-                    <PieChart>
-                      <Pie
-                        data={incomeByCategory}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={50}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                        isAnimationActive={true}
-                        animationDuration={950}
-                        animationEasing="ease-out"
-                        animationBegin={150}
-                      >
-                        {incomeByCategory.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <RechartsTooltip formatter={(val: any) => formatCurrency(val)} contentStyle={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--border-color)', color: 'var(--text-primary)', borderRadius: '8px' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="category-list-mini">
-                    {incomeByCategory.map(cat => (
-                      <div key={cat.name} className="cat-mini-item">
-                        <div className="cat-mini-left">
-                          <span className="cat-mini-color" style={{ backgroundColor: cat.color }}></span>
-                          <span className="cat-mini-name">{cat.name}</span>
-                        </div>
-                        <span className="cat-mini-val">{formatCurrency(cat.value)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="empty-chart">No income for this period.</div>
-              )}
-            </div>
-          </div>
+          {renderBreakdownCard(
+            'Income Breakdown',
+            incomeByNotes,
+            'No income for this period.',
+            150
+          )}
         </div>
       </ScrollReveal>
     </div>
