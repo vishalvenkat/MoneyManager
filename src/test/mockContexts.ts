@@ -1,8 +1,8 @@
 import type { Account, AccountGroup, Category, Transaction } from '../types';
 
 export const mockGroups: AccountGroup[] = [
-  { id: 'grp-bank', name: 'Bank Accounts', icon: 'landmark', isDefault: true },
-  { id: 'grp-cash', name: 'Cash & Wallets', icon: 'wallet', isDefault: false },
+  { id: 'grp-bank', name: 'Bank Accounts', icon: 'landmark' },
+  { id: 'grp-cash', name: 'Cash & Wallets', icon: 'wallet' },
 ];
 
 export const mockAccounts: Account[] = [
